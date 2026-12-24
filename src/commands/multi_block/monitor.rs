@@ -1306,6 +1306,10 @@ where
 				log::debug!(target: LOG_TARGET, "Our new score doesn't beat existing submission, skipping");
 				return Ok(());
 			}
+			if !dynamic::bail_available(&client).await? {
+				log::info!(target: LOG_TARGET, "Our new score beats our existing submission, but the chain has no `bail` to withdraw it: keeping the existing submission");
+				return Ok(());
+			}
 			log::debug!(target: LOG_TARGET, "Reverting previous submission to submit better solution");
 
 			// Verify we're still in signed phase before bailing with timeout
@@ -1416,6 +1420,10 @@ where
 				return Ok(());
 			}
 
+			if !dynamic::bail_available(&client).await? {
+				log::warn!(target: LOG_TARGET, "Our incomplete submission has a different score than the new solution, and the chain has no `bail` to withdraw it: it stays and is verified as it is");
+				return Ok(());
+			}
 			log::debug!(target: LOG_TARGET, "Reverting incomplete submission to submit new solution");
 
 			// Verify we're still in signed phase before bailing with timeout

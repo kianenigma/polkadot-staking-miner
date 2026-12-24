@@ -9,7 +9,11 @@
 use polkadot_sdk::sp_npos_elections::ElectionScore;
 use polkadot_staking_miner::{
 	client::Client,
-	dynamic::{multi_block::MultiBlockTransaction, utils::with_restrict_origins},
+	dynamic::{
+		multi_block::MultiBlockTransaction,
+		pallet_api::multi_block_signed,
+		utils::{has_call, with_restrict_origins},
+	},
 	prelude::ExtrinsicParamsBuilder,
 	runtime::multi_block as runtime,
 	signer::Signer,
@@ -89,7 +93,12 @@ async fn signs_every_submitted_call_on_every_asset_hub() {
 		}
 
 		assert_signs!("register", register);
-		assert_signs!("bail", bail);
+		// Newer runtimes removed `bail`; the miner checks for it before using it.
+		if has_call(metadata, multi_block_signed::tx::BAIL) {
+			assert_signs!("bail", bail);
+		} else {
+			println!("  {chain:20} {:22} not in this runtime", "bail");
+		}
 		assert_signs!("clear_old_round_data", clear);
 		assert_signs!("prune_era_step", prune);
 	}

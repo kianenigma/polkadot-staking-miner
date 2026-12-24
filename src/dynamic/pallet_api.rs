@@ -103,6 +103,7 @@ pub mod multi_block_signed {
 		use super::{super::*, *};
 		pub const SUBMIT_PAGE: PalletItem = PalletItem::new(NAME, "submit_page");
 		pub const REGISTER: PalletItem = PalletItem::new(NAME, "register");
+		pub const BAIL: PalletItem = PalletItem::new(NAME, "bail");
 	}
 
 	pub mod storage {
