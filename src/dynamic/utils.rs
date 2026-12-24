@@ -51,6 +51,17 @@ pub fn with_restrict_origins(
 	if takes_a_bool { builder.custom_extension(RESTRICT_ORIGINS, true) } else { builder }
 }
 
+/// Whether the runtime has the call `item`.
+///
+/// Used for calls that newer runtimes removed, such as the signed pallet's `bail`.
+pub fn has_call(metadata: &Metadata, item: PalletItem) -> bool {
+	let (pallet, call) = item.into_parts();
+	metadata
+		.pallet_by_name(pallet)
+		.and_then(|pallet| pallet.call_variant_by_name(call))
+		.is_some()
+}
+
 pub fn invalid_metadata_error<E: std::error::Error>(item: String, err: E) -> Error {
 	Error::InvalidMetadata(format!("{item} failed: {err}"))
 }
@@ -90,4 +101,27 @@ pub fn tx(
 
 pub fn decode_error<T>(err: impl std::error::Error) -> Error {
 	Error::DynamicTransaction(format!("Failed to decode {}: {:?}", std::any::type_name::<T>(), err))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::dynamic::pallet_api::multi_block_signed;
+
+	fn metadata() -> Metadata {
+		Metadata::decode_from(&include_bytes!("../../artifacts/multi_block.scale")[..])
+			.expect("embedded metadata decodes")
+	}
+
+	#[test]
+	fn has_call_works() {
+		let metadata = metadata();
+		// GIVEN the embedded metadata, which still has `bail`
+		// THEN calls that exist are found
+		assert!(has_call(&metadata, multi_block_signed::tx::REGISTER));
+		assert!(has_call(&metadata, multi_block_signed::tx::BAIL));
+		// AND a missing call, or a call of a missing pallet, is not
+		assert!(!has_call(&metadata, PalletItem::new(multi_block_signed::NAME, "no_such_call")));
+		assert!(!has_call(&metadata, PalletItem::new("NoSuchPallet", "bail")));
+	}
 }

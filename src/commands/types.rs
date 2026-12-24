@@ -87,7 +87,8 @@ pub struct MultiBlockMonitorConfig {
 
 	/// Minimum number of blocks required in the signed phase before submitting a solution.
 	/// If the signed phase has fewer blocks remaining, the miner will skip mining to avoid
-	/// incomplete submissions and will bail any existing incomplete submissions.
+	/// incomplete submissions and will bail any existing incomplete submissions, on chains that
+	/// still have `bail`.
 	#[clap(long, default_value_t = 10, value_parser = clap::value_parser!(u32).range(1..))]
 	pub min_signed_phase_blocks: u32,
 

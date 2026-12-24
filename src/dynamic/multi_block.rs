@@ -7,7 +7,7 @@ use crate::{
 	},
 	dynamic::{
 		pallet_api,
-		utils::{decode_error, storage_addr, to_scale_value, tx, with_restrict_origins},
+		utils::{decode_error, has_call, storage_addr, to_scale_value, tx, with_restrict_origins},
 	},
 	error::Error,
 	prelude::{
@@ -861,6 +861,16 @@ pub(crate) async fn inner_submit_pages_chunked<T: MinerConfig + 'static>(
 	Ok(failed_pages)
 }
 
+/// Whether the chain has the signed pallet's `bail` call.
+///
+/// Newer runtimes removed it: there, a registered submission cannot be withdrawn, and stays until
+/// it is verified, ejected or refunded.
+pub(crate) async fn bail_available(client: &Client) -> Result<bool, Error> {
+	let chain_api = client.chain_api().await;
+	let at_block = chain_api.at_current_block().await?;
+	Ok(has_call(at_block.metadata_ref(), pallet_api::multi_block_signed::tx::BAIL))
+}
+
 /// Submit a bail transaction to revert incomplete submissions
 pub(crate) async fn bail(client: &Client, signer: &Signer) -> Result<(), Error> {
 	let bail_tx = runtime::tx().multi_block_election_signed().bail();
@@ -928,7 +938,12 @@ async fn validate_signed_phase_or_bail(
 				if let Some(submission) = maybe_submission {
 					// We have a submission - check if it's incomplete
 					let is_complete = submission.pages.0.iter().all(|&p| p);
-					if !is_complete {
+					if !is_complete && !bail_available(client).await? {
+						log::warn!(
+							target: LOG_TARGET,
+							"Incomplete submission for round {round} cannot be withdrawn: the chain has no `bail`, so it stays and is verified as it is"
+						);
+					} else if !is_complete {
 						log::info!(
 							target: LOG_TARGET,
 							"Bailing incomplete submission for round {round} due to insufficient signed blocks remaining"
